@@ -1,5 +1,4 @@
-# Retrieval of Genetic Information from National Center for
-# Biotechnology Information Database
+# Retrieval of Genetic Information from National Center for Biotechnology Information Database
 
 Mr. Daniel Roberts
 
