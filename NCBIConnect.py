@@ -83,16 +83,22 @@ def poll_blast_result(rid: str, delay: int = 70, timeout_minutes: int = 20):
         text = r.text
 
         # Parse status
-        m = re.search(r"Status\s*=\s*([A-Za-z0-9;,_\s-]+)", text)
-        status_raw = m.group(1).strip()
-        status = status_raw.split("\n")[0].upper()
-        print(f"Status: {status_raw}")
-        print(status)
+        m = re.search(r"Status\s*=\s*([A-Za-z]+)", text)
+
+        if m is None:
+            raise ValueError(
+                "NCBI returned a response without a BLAST status:\n"
+                + text[:300]
+            )
+
+        status = m.group(1).upper()
+        print(f"Status: {status}")
+
         if status == "FAILED":
             raise Exception("BLAST job FAILED on NCBI side.")
         if status == "UNKNOWN":
             raise Exception("BLAST job UNKNOWN / expired RID.")
-
+        
         # If status says READY, try actually downloading the XML results
         if status == "READY":
             print("Server reports READY — verifying that results are actually available...")
@@ -220,10 +226,37 @@ class BlastGUI(tk.Tk):
         self.output_text.pack(padx=10, pady=10, expand=True, fill="both")
 
     def browse_file(self):
-        path = filedialog.askopenfilename(filetypes=[("FASTA files", "*.fasta *.fa *.txt"), ("All files", "*.*")])
-        if path:
-            self.seq_entry.delete(0, tk.END)
-            self.seq_entry.insert(0, path)
+        path = filedialog.askopenfilename(
+            filetypes=[
+                ("FASTA files", "*.fasta *.fa *.txt"),
+                ("All files", "*.*"),
+            ]
+        )
+        if not path:
+            return
+
+        try:
+            lines = Path(path).read_text().splitlines()
+
+            if sum(line.strip().startswith(">") for line in lines) > 1:
+                raise ValueError("Please select a FASTA file containing one sequence.")
+
+            sequence = "".join(
+                line.strip()
+                for line in lines
+                if not line.strip().startswith(">")
+            )
+            sequence = "".join(sequence.split())
+
+            if not sequence:
+                raise ValueError("The file contains no sequence.")
+
+        except (OSError, UnicodeError, ValueError) as e:
+            messagebox.showerror("Cannot load sequence", str(e))
+            return
+
+        self.seq_entry.delete(0, tk.END)
+        self.seq_entry.insert(0, sequence)
 
     def submit_sequence(self):
         seq = self.seq_entry.get().strip()
